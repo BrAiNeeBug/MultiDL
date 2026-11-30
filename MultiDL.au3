@@ -2,7 +2,7 @@
 #Region ;**** Directives created by AutoIt3Wrapper_GUI ****
 #AutoIt3Wrapper_Icon=multidl.ico
 #AutoIt3Wrapper_Outfile_x64=MultiDL.exe
-#AutoIt3Wrapper_Res_Fileversion=8.6.0.0
+#AutoIt3Wrapper_Res_Fileversion=8.7.0.0
 #AutoIt3Wrapper_Res_Language=1033
 #AutoIt3Wrapper_Res_requestedExecutionLevel=None
 #AutoIt3Wrapper_AU3Check_Stop_OnWarning=y
@@ -35,7 +35,7 @@
 #include <TrayConstants.au3>
 #include <TabConstants.au3>
 ; ---- Konstanten ----
-Global Const $APP_TITLE = "BrAiNee's MultiDL v8.6"
+Global Const $APP_TITLE = "BrAiNee's MultiDL v8.7"
 Global Const $IN_BIN = (@Compiled And StringRight(@ScriptDir, 4) = "\bin") ; this exe runs from the bin folder (= the relaunched copy)
 Global Const $APP_DIR = $IN_BIN ? StringLeft(@ScriptDir, StringInStr(@ScriptDir, "\", 0, -1) - 1) : @ScriptDir ; folder of MultiDL.exe (the copy runs from bin)
 Global Const $BIN_DIR = $APP_DIR & "\bin"
@@ -51,7 +51,7 @@ Global Const $CLR_TEXT = 0xF0F0F0
 Global Const $CLR_MUTED = 0x888888
 Global Const $CLR_INPUT = 0x252525
 ; ---- Aktuelle Version (muss zum AutoIt3Wrapper_Res_Fileversion oben passen) ----
-Global Const $APP_VERSION = "8.6.0.0"
+Global Const $APP_VERSION = "8.7.0.0"
 Global Const $GH_REPO = "BrAiNeeBug/MultiDL"
 ; ---- Start from a copy (bin\MultiDL.exe), so MultiDL.exe itself is never locked and can be replaced by an update ----
 Global $g_sRemoteVer = "" ; newer version found on GitHub (set by _CheckForUpdate)
@@ -2010,10 +2010,10 @@ EndFunc   ;==>_ReadLiveProgress
 ;  yt-dlp starten (Video oder MP3)
 ; ============================================================
 Func _StartDownload($sURL, $hStatusLabel, $hProgBar, $hProgLabel, $hProgPct)
-	Local $sOutTemplate = "%(title)s.%(ext)s"
+	Local $sOutTemplate = "%(title).100s.%(ext)s" ; title cut to 100 chars (Facebook etc. have huge titles -> path too long)
 	If _IsSunoURL($sURL) Then
 		Local $sSunoTitle = _SunoClipTitle(_SunoClipId($sURL))     ; <-- NEU: echten Titel per API holen, BEVOR die URL auf die cdn umgeschrieben wird
-		If $sSunoTitle <> "" Then $sOutTemplate = $sSunoTitle & ".%(ext)s"
+		If $sSunoTitle <> "" Then $sOutTemplate = StringStripWS(StringLeft($sSunoTitle, 100), 3) & ".%(ext)s"
 		$sURL = _SunoRewriteURL($sURL)
 	EndIf
 	If Not FileExists($YTDLP_EXE) Then
