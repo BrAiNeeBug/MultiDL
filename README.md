@@ -1,4 +1,5 @@
 # BrAiNee's MultiDL v8.7 (30.11.2026)
+Note:30.11.2026 Suno Downloads not working because they changed Server ;) lul
 
 A dark-themed Windows GUI for downloading videos and audio via **yt-dlp** + **ffmpeg**, featuring the built-in media player **BrAiNPlay**. Built with AutoIt, with compatibility considerations for running under Wine on Linux.
 
