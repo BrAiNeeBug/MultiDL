@@ -1,5 +1,4 @@
-# BrAiNee's MultiDL v8.7 (30.11.2026)
-Note:30.11.2026 Suno Downloads not working because they changed Server ;) lul
+# BrAiNee's MultiDL v8.8 (01.12.2026)
 
 A dark-themed Windows GUI for downloading videos and audio via **yt-dlp** + **ffmpeg**, featuring the built-in media player **BrAiNPlay**. Built with AutoIt, with compatibility considerations for running under Wine on Linux.
 
@@ -166,20 +165,6 @@ A short press on next/previous changes the track. Holding the key fast-forwards 
 Media keys are released when the player is closed and nothing is playing, allowing other media players to use them.
 
 Letter shortcuts are active only in player mode, so they do not interfere with typing in the downloader's URL field.
-
----
-
-## ♥ Suno ♥
-
-Single songs (`suno.com/song/<id>`) work like other supported links. Video, Audio, and Live View are available where supported.
-
-**Not supported on purpose:**
-
-- Playlists
-- Batch downloading multiple songs at once
-- Private and unpublished songs
-
-This is a deliberate limitation, not a bug. Only single-song links are handled.
 
 ---
 
