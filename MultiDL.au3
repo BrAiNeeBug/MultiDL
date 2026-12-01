@@ -35,7 +35,7 @@
 #include <TrayConstants.au3>
 #include <TabConstants.au3>
 ; ---- Konstanten ----
-Global Const $APP_TITLE = "BrAiNee's MultiDL v8.7"
+Global Const $APP_TITLE = "BrAiNee's MultiDL v8.8"
 Global Const $IN_BIN = (@Compiled And StringRight(@ScriptDir, 4) = "\bin") ; this exe runs from the bin folder (= the relaunched copy)
 Global Const $APP_DIR = $IN_BIN ? StringLeft(@ScriptDir, StringInStr(@ScriptDir, "\", 0, -1) - 1) : @ScriptDir ; folder of MultiDL.exe (the copy runs from bin)
 Global Const $BIN_DIR = $APP_DIR & "\bin"
@@ -51,7 +51,7 @@ Global Const $CLR_TEXT = 0xF0F0F0
 Global Const $CLR_MUTED = 0x888888
 Global Const $CLR_INPUT = 0x252525
 ; ---- Aktuelle Version (muss zum AutoIt3Wrapper_Res_Fileversion oben passen) ----
-Global Const $APP_VERSION = "8.7.0.0"
+Global Const $APP_VERSION = "8.8.0.0"
 Global Const $GH_REPO = "BrAiNeeBug/MultiDL"
 ; ---- Start from a copy (bin\MultiDL.exe), so MultiDL.exe itself is never locked and can be replaced by an update ----
 Global $g_sRemoteVer = "" ; newer version found on GitHub (set by _CheckForUpdate)
@@ -1839,7 +1839,6 @@ EndFunc   ;==>_HideWineConsole
 Func _StartLive($sURL, $hLiveProgBar, $hLiveProgLabel, $hLiveProgSize, $hLiveBtnStart, $iProgY = 290, $iProgH = 10)
 	If $hDLProc <> 0 Then Return
 	$sURL = StringStripWS($sURL, 3)
-	If _IsSunoURL($sURL) Then $sURL = _SunoRewriteURL($sURL)     ; <-- NEU
 	If Not StringRegExp($sURL, "(?i)^https?://") Then
 		GUICtrlSetData($hLiveProgLabel, _L("Bad URL."))
 		Return
@@ -2011,11 +2010,6 @@ EndFunc   ;==>_ReadLiveProgress
 ; ============================================================
 Func _StartDownload($sURL, $hStatusLabel, $hProgBar, $hProgLabel, $hProgPct)
 	Local $sOutTemplate = "%(title).100s.%(ext)s" ; title cut to 100 chars (Facebook etc. have huge titles -> path too long)
-	If _IsSunoURL($sURL) Then
-		Local $sSunoTitle = _SunoClipTitle(_SunoClipId($sURL))     ; <-- NEU: echten Titel per API holen, BEVOR die URL auf die cdn umgeschrieben wird
-		If $sSunoTitle <> "" Then $sOutTemplate = StringStripWS(StringLeft($sSunoTitle, 100), 3) & ".%(ext)s"
-		$sURL = _SunoRewriteURL($sURL)
-	EndIf
 	If Not FileExists($YTDLP_EXE) Then
 		MsgBox(16, $APP_TITLE, _L("yt-dlp.exe not found!") & @CRLF & _L("needed in: ") & $YTDLP_EXE)
 		_SetStatus($hStatusLabel, "yt-dlp.exe not found!", 0xFF5252)
@@ -2960,52 +2954,6 @@ Func _Get7zrURL()
 	Local $sVer = StringReplace($sTag, ".", "")
 	Return "https://github.com/ip7z/7zip/releases/download/" & $sTag & "/7zr.exe"
 EndFunc   ;==>_Get7zrURL
-; ------------------------------------------------------------
-;  True for any suno.com/suno.ai link that isn't already
-;  a direct cdn url.
-; ------------------------------------------------------------
-Func _IsSunoURL($sURL)
-	Return StringRegExp($sURL, "(?i)^https?://(www\.)?suno\.(com|ai)/")
-EndFunc   ;==>_IsSunoURL
-; ------------------------------------------------------------
-;  Pull the clip uuid out of a suno.com/song/<uuid> (or any
-;  other suno url shape that carries the uuid directly).
-; ------------------------------------------------------------
-Func _SunoClipId($sURL)
-	Local $aM = StringRegExp($sURL, "(?i)([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})", 1)
-	If IsArray($aM) Then Return $aM[0]
-	Return ""
-EndFunc   ;==>_SunoClipId
-; ------------------------------------------------------------
-;  suno.com/song/<uuid>  ->  https://cdn1.suno.ai/<uuid>.mp4
-;  Returns the original url unchanged if no id is found (e.g.
-;  a suno.com/s/<short> share link - those need resolving first,
-;  not handled here).
-; ------------------------------------------------------------
-Func _SunoRewriteURL($sURL)
-	Local $sId = _SunoClipId($sURL)
-	If $sId = "" Then Return $sURL
-	Return "https://cdn1.suno.ai/" & $sId & ".mp4"
-EndFunc   ;==>_SunoRewriteURL
-; ------------------------------------------------------------
-;  Der Songname steht NICHT auf der suno.com-Seite selbst drin
-;  (die rendert alles per JS), sondern kommt sauber als JSON von
-;  Sunos eigener Clip-API - kein IE/WebView noetig, ganz normaler
-;  InetRead genau wie bei _Get7zrURL() weiter oben.
-;  Gibt "" zurueck wenn was schiefgeht (kein Internet, 404, ...).
-; ------------------------------------------------------------
-Func _SunoClipTitle($sId)
-	If $sId = "" Then Return ""
-	Local $sAPI = "https://studio-api.prod.suno.com/api/clip/" & $sId
-	Local $bData = InetRead($sAPI, 1)
-	If @error Then Return ""
-	Local $sJSON = BinaryToString($bData, 4)
-	Local $aTitle = StringRegExp($sJSON, '"title"\s*:\s*"((?:[^"\\]|\\.)*)"', 1)
-	If @error Or UBound($aTitle) < 1 Then Return ""
-	Local $sName = _SanitizeFilename(_JsonUnescape($aTitle[0]))
-	If $sName = "" Then $sName = "suno_" & StringLeft($sId, 8) ; title was only emoji/symbols -> still a safe, unique file name
-	Return $sName
-EndFunc   ;==>_SunoClipTitle
 ; ------------------------------------------------------------
 ;  JSON string -> real text (\uXXXX incl. emoji pairs, \n, \", \\ ...).
 ;  The old version turned ’ into "u2019".
