@@ -2,7 +2,7 @@
 #Region ;**** Directives created by AutoIt3Wrapper_GUI ****
 #AutoIt3Wrapper_Icon=multidl.ico
 #AutoIt3Wrapper_Outfile_x64=MultiDL.exe
-#AutoIt3Wrapper_Res_Fileversion=8.7.0.0
+#AutoIt3Wrapper_Res_Fileversion=8.9.0.0
 #AutoIt3Wrapper_Res_Language=1033
 #AutoIt3Wrapper_Res_requestedExecutionLevel=None
 #AutoIt3Wrapper_AU3Check_Stop_OnWarning=y
@@ -35,7 +35,7 @@
 #include <TrayConstants.au3>
 #include <TabConstants.au3>
 ; ---- Konstanten ----
-Global Const $APP_TITLE = "BrAiNee's MultiDL v8.8"
+Global Const $APP_TITLE = "BrAiNee's MultiDL v8.9"
 Global Const $IN_BIN = (@Compiled And StringRight(@ScriptDir, 4) = "\bin") ; this exe runs from the bin folder (= the relaunched copy)
 Global Const $APP_DIR = $IN_BIN ? StringLeft(@ScriptDir, StringInStr(@ScriptDir, "\", 0, -1) - 1) : @ScriptDir ; folder of MultiDL.exe (the copy runs from bin)
 Global Const $BIN_DIR = $APP_DIR & "\bin"
@@ -51,7 +51,7 @@ Global Const $CLR_TEXT = 0xF0F0F0
 Global Const $CLR_MUTED = 0x888888
 Global Const $CLR_INPUT = 0x252525
 ; ---- Aktuelle Version (muss zum AutoIt3Wrapper_Res_Fileversion oben passen) ----
-Global Const $APP_VERSION = "8.8.0.0"
+Global Const $APP_VERSION = "8.9.0.0"
 Global Const $GH_REPO = "BrAiNeeBug/MultiDL"
 ; ---- Start from a copy (bin\MultiDL.exe), so MultiDL.exe itself is never locked and can be replaced by an update ----
 Global $g_sRemoteVer = "" ; newer version found on GitHub (set by _CheckForUpdate)
@@ -1852,7 +1852,7 @@ Func _StartLive($sURL, $hLiveProgBar, $hLiveProgLabel, $hLiveProgSize, $hLiveBtn
 	GUICtrlSetData($hLiveBtnStart, _L("Stop"))
 	_BtnBk($hLiveBtnStart, 0x444444)
 	; HIER WAR DER FEHLER: ffmpeg-location gefehlt + extractor-args hinzugefuegt gegen 403
-	Local $sCMD = '"' & $YTDLP_EXE & '" --ffmpeg-location "' & $BIN_DIR & '" --no-playlist --playlist-items 1 --no-part --extractor-args "youtube:player_client=android,web"' & _JsRuntimeArg() & ' -f "best[ext=mp4]/best" --newline -o "' & $DL_DIR & '\_watch_live.mp4" "' & $sURL & '"'
+	Local $sCMD = '"' & $YTDLP_EXE & '" --ffmpeg-location "' & $BIN_DIR & '" --no-playlist --playlist-items 1 --no-part' & _JsRuntimeArg() & ' -f "best[ext=mp4]/best" --newline -o "' & $DL_DIR & '\_watch_live.mp4" "' & $sURL & '"'
 	$g_sLiveCMD = $sCMD
 	$g_bIPv4Retried = False
 	$g_bBotBlock = False
@@ -2042,10 +2042,10 @@ Func _StartDownload($sURL, $hStatusLabel, $hProgBar, $hProgLabel, $hProgPct)
 			Return
 		EndIf
 		_SetStatus($hStatusLabel, "MP3 Download started ...", 0x4FC3F7)
-		$sCMD = '"' & $YTDLP_EXE & '" --ffmpeg-location "' & $BIN_DIR & '" --no-part --extractor-args "youtube:player_client=android,web"' & _JsRuntimeArg() & $sPlFlag & ' -x --audio-format mp3 --audio-quality 0 --newline -o "' & $DL_DIR & '\' & $sOutTemplate & '" "' & $sURL & '"'
+		$sCMD = '"' & $YTDLP_EXE & '" --ffmpeg-location "' & $BIN_DIR & '" --no-part' & _JsRuntimeArg() & $sPlFlag & ' -x --audio-format mp3 --audio-quality 0 --newline -o "' & $DL_DIR & '\' & $sOutTemplate & '" "' & $sURL & '"'
 	Else
 		_SetStatus($hStatusLabel, "Video Download started ...", 0x4FC3F7)
-		$sCMD = '"' & $YTDLP_EXE & '" --ffmpeg-location "' & $BIN_DIR & '" --no-part --extractor-args "youtube:player_client=android,web"' & _JsRuntimeArg() & $sPlFlag & ' -f "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best" --merge-output-format mp4 --newline -o "' & $DL_DIR & '\' & $sOutTemplate & '" "' & $sURL & '"'
+		$sCMD = '"' & $YTDLP_EXE & '" --ffmpeg-location "' & $BIN_DIR & '" --no-part' & _JsRuntimeArg() & $sPlFlag & ' -f "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best" --merge-output-format mp4 --newline -o "' & $DL_DIR & '\' & $sOutTemplate & '" "' & $sURL & '"'
 	EndIf
 	If $bShowCMD Then Run('cmd.exe /k "' & $sCMD & '"', $DL_DIR, @SW_SHOW)
 	$bDLFailed = False
@@ -2323,10 +2323,10 @@ Func _StartupCheck()
 		_ProgBar($hProgBar, 50)
 		If Not FileExists($BIN_DIR) Then DirCreate($BIN_DIR)
 		Local $sZip = $BIN_DIR & "\ffmpeg_tmp.zip"
-		Local $sURL2 = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"
+		Local $sURL2 = _GetFFmpegURL()
 		If Not _Download($sURL2, $sZip, $hProgBar, 50, 85) Then
 			GUIDelete($hProg)
-			MsgBox(16, $APP_TITLE, "Error: ffmpeg could not be loaded." & @CRLF & "Please download manually: https://github.com/BtbN/FFmpeg-Builds/releases")
+			MsgBox(16, $APP_TITLE, "Error: ffmpeg could not be loaded." & @CRLF & "Please download manually: https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases")
 			Return
 		EndIf
 		_ProgBar($hProgBar, 85)
@@ -2714,7 +2714,7 @@ Func _UpdateToolsRun($hStatus, $hProgBar, $hProgLabel, $hProgPct)
 		Return
 	EndIf
 	GUICtrlSetData($hProgLabel, _L("Downloading ffmpeg... (~170 MB)"))
-	Local $sURL2 = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"
+	Local $sURL2 = _GetFFmpegURL()
 	Local $sZip = $BIN_DIR & "\ffmpeg_update.zip"
 	If _Download($sURL2, $sZip, $hProgBar, 15, 85, 24, $PROG_Y, 512, $PROG_H) Then
 		GUICtrlSetData($hProgLabel, _L("Unpacking ffmpeg.exe..."))
@@ -2954,6 +2954,21 @@ Func _Get7zrURL()
 	Local $sVer = StringReplace($sTag, ".", "")
 	Return "https://github.com/ip7z/7zip/releases/download/" & $sTag & "/7zr.exe"
 EndFunc   ;==>_Get7zrURL
+; ------------------------------------------------------------
+;  Newest ffmpeg win64 GPL static build (master) via GitHub API.
+;  The old fixed "latest" download link is gone - files now carry
+;  the version in their name (ffmpeg-N-xxxxx-gxxxxxxx-win64-gpl.zip).
+; ------------------------------------------------------------
+Func _GetFFmpegURL()
+	Local $sJSON = BinaryToString(InetRead("https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases/latest", 1))
+	; master build, GPL, static (NOT "-shared"): ffmpeg-N-<rev>-g<hash>-win64-gpl.zip
+	Local $aM = StringRegExp($sJSON, '"browser_download_url"\s*:\s*"(https://[^"]*/ffmpeg-N-[^"/]*-win64-gpl\.zip)"', 1)
+	If Not @error And UBound($aM) >= 1 Then Return $aM[0]
+	; fallback: any versioned static GPL win64 build (e.g. n8.1 / n9.1)
+	$aM = StringRegExp($sJSON, '"browser_download_url"\s*:\s*"(https://[^"]*/ffmpeg-[^"/]*-win64-gpl\.zip)"', 1)
+	If Not @error And UBound($aM) >= 1 Then Return $aM[0]
+	Return ""
+EndFunc   ;==>_GetFFmpegURL
 ; ------------------------------------------------------------
 ;  JSON string -> real text (\uXXXX incl. emoji pairs, \n, \", \\ ...).
 ;  The old version turned ’ into "u2019".
