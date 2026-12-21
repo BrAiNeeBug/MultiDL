@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MultiDL Link Queue</title>
+<style>
+:root{color-scheme:dark;--bg:#101216;--panel:#191d24;--panel2:#202630;--line:#303846;--text:#edf1f7;--muted:#9ba6b5;--red:#e34b4b;--red2:#ff6666;--green:#57c58a}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#29313d 0,transparent 55%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;padding:28px}
+main{width:min(760px,100%)}header{display:flex;align-items:center;gap:14px;margin-bottom:22px}.mark{width:48px;height:48px;border:2px solid var(--red);border-radius:13px;display:grid;place-items:center;font-weight:900;font-size:23px;color:#fff;box-shadow:0 0 22px #e34b4b25}h1{font-size:25px;line-height:1.1;margin:0}header p{margin:5px 0 0;color:var(--muted);font-size:13px}
+.panel{background:linear-gradient(180deg,#1c212a,#171b22);border:1px solid var(--line);border-radius:17px;padding:22px;box-shadow:0 18px 55px #0005}.label{display:block;font-weight:650;margin-bottom:9px}textarea{width:100%;min-height:175px;resize:vertical;border:1px solid var(--line);border-radius:11px;background:#10141a;color:var(--text);padding:14px;font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;outline:none}textarea:focus{border-color:#a34b50;box-shadow:0 0 0 3px #e34b4b18}.hint{color:var(--muted);font-size:12px;margin:8px 0 0}.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:15px}button,.filebtn{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 15px;border-radius:9px;font:600 13px system-ui;cursor:pointer;transition:.15s}button:hover,.filebtn:hover{border-color:#657184;transform:translateY(-1px)}button.primary{background:var(--red);border-color:var(--red);color:white}button.primary:hover{background:var(--red2)}button:disabled{opacity:.4;cursor:not-allowed;transform:none}.filebtn input{display:none}.divider{height:1px;background:var(--line);margin:22px 0}.queuehead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.queuehead h2{font-size:16px;margin:0}.count{color:var(--muted);font-size:12px}.current{background:#10141a;border:1px solid var(--line);border-radius:12px;padding:15px;min-height:73px;display:flex;align-items:center;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:#dce4ef}.current.empty{color:#788393;font-family:inherit}.progress{height:5px;background:#303743;border-radius:10px;overflow:hidden;margin-top:13px}.bar{height:100%;width:0;background:var(--red);transition:width .2s}.copyrow{display:flex;gap:10px;margin-top:13px}.copyrow button{flex:1;padding:13px}.copyrow button.auto{background:#263a32;border-color:#37634e;color:#b9f1d0}.copyrow button.stop{background:#482629;border-color:#8b3c43;color:#ffd7d9}.status{font-size:12px;color:var(--muted);margin-top:12px;min-height:18px}.status.ok{color:var(--green)}.status.err{color:#ff8585}.footer{color:#788393;font-size:11px;text-align:center;margin-top:16px}
+@media(max-width:520px){body{padding:15px}.panel{padding:16px}.copyrow{flex-direction:column}.copyrow button{width:100%}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="mark">M</div><div><h1>MultiDL <span style="color:var(--red)">Link Queue</span></h1><p>Links sammeln und einzeln an MultiDL übergeben.</p></div></header>
+<section class="panel">
+<label class="label" for="links">Linkliste</label>
+<textarea id="links" spellcheck="false" placeholder="https://example.com/video1&#10;https://example.com/video2&#10;https://example.com/video3"></textarea>
+<p class="hint">Ein Link pro Zeile. Auch Text mit zusätzlichen Infos ist okay, URLs werden automatisch erkannt.</p>
+<div class="actions">
+<button class="primary" id="load">Liste übernehmen</button>
+<label class="filebtn">TXT-Datei laden<input id="file" type="file" accept=".txt,text/plain"></label>
+<button id="clearInput">Eingabe leeren</button>
+</div>
+<div class="divider"></div>
+<div class="queuehead"><h2>Übergabe an MultiDL</h2><span class="count" id="count">0 Links</span></div>
+<div class="current empty" id="current">Noch keine Links geladen.</div>
+<div class="progress"><div class="bar" id="bar"></div></div>
+<div class="copyrow">
+<button class="primary" id="next" disabled>Nächsten Link kopieren →</button>
+<button class="auto" id="auto" disabled>▶ Auto · 0,5 s</button>
+<button id="reset" disabled>Zurücksetzen</button>
+</div>
+<div class="status" id="status" aria-live="polite">Links einfügen oder eine TXT-Datei laden, dann „Liste übernehmen“ wählen.</div>
+</section>
+<p class="footer">Die Liste bleibt lokal in deinem Browser. Es wird nichts hochgeladen.</p>
+</main>
+<script>
+(() => {
+ const $ = id => document.getElementById(id);
+ let queue = [], index = 0, autoTimer = null, autoRunning = false;
+ const AUTO_DELAY = 500;
+ const urlPattern = /https?:\/\/[^\s<>"'`]+/gi;
+ function extract(text) {
+   return [...text.matchAll(urlPattern)].map(m => m[0].replace(/[),.;\]}]+$/,''));
+ }
+ function stopAuto(message) {
+   if (autoTimer !== null) clearTimeout(autoTimer);
+   autoTimer = null;
+   autoRunning = false;
+   $('auto').textContent = '▶ Auto · 0,5 s';
+   $('auto').classList.add('auto');
+   $('auto').classList.remove('stop');
+   $('auto').disabled = !queue.length || index >= queue.length;
+   $('next').disabled = !queue.length || index >= queue.length;
+   if (message) {
+     $('status').className = 'status';
+     $('status').textContent = message;
+   }
+ }
+ function show() {
+   $('count').textContent = `${queue.length} Links · ${Math.min(index,queue.length)} kopiert`;
+   $('bar').style.width = queue.length ? `${index/queue.length*100}%` : '0%';
+   $('next').disabled = !queue.length || index >= queue.length || autoRunning;
+   $('auto').disabled = !queue.length || index >= queue.length;
+   $('reset').disabled = !queue.length;
+   if (!queue.length) {
+     $('current').textContent = 'Noch keine Links geladen.';
+     $('current').classList.add('empty');
+     $('next').textContent = 'Nächsten Link kopieren →';
+   } else if (index >= queue.length) {
+     $('current').textContent = 'Alle Links wurden kopiert. MultiDL sollte jetzt deine komplette Liste enthalten.';
+     $('current').classList.add('empty');
+     $('next').textContent = 'Fertig ✓';
+   } else {
+     $('current').textContent = queue[index];
+     $('current').classList.remove('empty');
+     $('next').textContent = `Link ${index+1} kopieren →`;
+   }
+ }
+ function load(text) {
+   stopAuto();
+   const found = extract(text);
+   queue = [...new Set(found)];
+   index = 0;
+   show();
+   $('status').className = 'status ' + (queue.length ? 'ok' : 'err');
+   $('status').textContent = queue.length ? `${queue.length} eindeutige(r) Link(s) bereit.` : 'Keine gültigen http/https-Links gefunden.';
+ }
+ async function copyOne() {
+   if (index >= queue.length) return false;
+   await navigator.clipboard.writeText(queue[index]);
+   index++;
+   show();
+   return true;
+ }
+ function clipboardError() {
+   stopAuto();
+   $('status').className = 'status err';
+   $('status').textContent = 'Zwischenablage nicht verfügbar. Öffne die Seite über localhost oder HTTPS und erlaube den Clipboard-Zugriff.';
+ }
+ async function autoStep() {
+   if (!autoRunning) return;
+   try {
+     await copyOne();
+     if (index >= queue.length) {
+       stopAuto();
+       $('status').className = 'status ok';
+       $('status').textContent = `Fertig! Alle ${queue.length} Links wurden automatisch im Abstand von 0,5 Sekunden kopiert.`;
+       return;
+     }
+     $('status').className = 'status ok';
+     $('status').textContent = `Automatik läuft: Link ${index} von ${queue.length} kopiert. Nächster Link in 0,5 Sekunden …`;
+     autoTimer = setTimeout(autoStep, AUTO_DELAY);
+   } catch (err) { clipboardError(); }
+ }
+ $('load').addEventListener('click', () => load($('links').value));
+ $('file').addEventListener('change', async e => {
+   const file = e.target.files[0];
+   if (!file) return;
+   const text = await file.text();
+   $('links').value = text;
+   load(text);
+   $('status').textContent = `${file.name} geladen · ${queue.length} Link(s) erkannt.`;
+   e.target.value = '';
+ });
+ $('clearInput').addEventListener('click', () => {$('links').value='';$('links').focus();});
+ $('next').addEventListener('click', async () => {
+   try {
+     await copyOne();
+     $('status').className = 'status ok';
+     $('status').textContent = index < queue.length
+       ? `Kopiert: Link ${index} von ${queue.length}.`
+       : `Fertig! Alle ${queue.length} Links wurden kopiert.`;
+   } catch (err) { clipboardError(); }
+ });
+ $('auto').addEventListener('click', () => {
+   if (autoRunning) {
+     stopAuto('Automatik angehalten. Du kannst manuell weitermachen oder erneut starten.');
+     return;
+   }
+   if (!queue.length || index >= queue.length) return;
+   autoRunning = true;
+   $('auto').textContent = '■ Auto stoppen';
+   $('auto').classList.remove('auto');
+   $('auto').classList.add('stop');
+   $('next').disabled = true;
+   $('status').className = 'status ok';
+   $('status').textContent = 'Automatik gestartet …';
+   autoStep();
+ });
+ $('reset').addEventListener('click', () => {
+   stopAuto(); index=0; show();
+   $('status').className='status';
+   $('status').textContent='Warteschlange zurückgesetzt. Der erste Link ist wieder bereit.';
+ });
+ show();
+})();
+</script>
+</body>
+</html>
