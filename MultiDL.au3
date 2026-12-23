@@ -2,7 +2,7 @@
 #Region ;**** Directives created by AutoIt3Wrapper_GUI ****
 #AutoIt3Wrapper_Icon=multidl.ico
 #AutoIt3Wrapper_Outfile_x64=MultiDL.exe
-#AutoIt3Wrapper_Res_Fileversion=8.9.0.0
+#AutoIt3Wrapper_Res_Fileversion=9.0.0.0
 #AutoIt3Wrapper_Res_Language=1033
 #AutoIt3Wrapper_Res_requestedExecutionLevel=None
 #AutoIt3Wrapper_AU3Check_Stop_OnWarning=y
@@ -35,7 +35,7 @@
 #include <TrayConstants.au3>
 #include <TabConstants.au3>
 ; ---- Konstanten ----
-Global Const $APP_TITLE = "BrAiNee's MultiDL v8.9"
+Global Const $APP_TITLE = "BrAiNee's MultiDL v9"
 Global Const $IN_BIN = (@Compiled And StringRight(@ScriptDir, 4) = "\bin") ; this exe runs from the bin folder (= the relaunched copy)
 Global Const $APP_DIR = $IN_BIN ? StringLeft(@ScriptDir, StringInStr(@ScriptDir, "\", 0, -1) - 1) : @ScriptDir ; folder of MultiDL.exe (the copy runs from bin)
 Global Const $BIN_DIR = $APP_DIR & "\bin"
@@ -51,7 +51,7 @@ Global Const $CLR_TEXT = 0xF0F0F0
 Global Const $CLR_MUTED = 0x888888
 Global Const $CLR_INPUT = 0x252525
 ; ---- Aktuelle Version (muss zum AutoIt3Wrapper_Res_Fileversion oben passen) ----
-Global Const $APP_VERSION = "8.9.0.0"
+Global Const $APP_VERSION = "9.0.0.0"
 Global Const $GH_REPO = "BrAiNeeBug/MultiDL"
 ; ---- Start from a copy (bin\MultiDL.exe), so MultiDL.exe itself is never locked and can be replaced by an update ----
 Global $g_sRemoteVer = "" ; newer version found on GitHub (set by _CheckForUpdate)
@@ -77,6 +77,8 @@ Global $g_aQU[0], $g_aQS[0], $g_aQF[0], $g_bQReplaced = False ; $g_bQReplaced: l
 Global $g_bQRun = False, $g_iQCur = -1, $g_iQEnd = 3 ; list is being worked off / index of the running link / how the last download ended (2 done, 3 failed)
 Global $g_hQList = 0, $g_hQAdd = 0, $g_hQInfo = 0, $g_hQDel = 0, $g_hQClr = 0, $g_kQAdd = 0, $g_aAccQ[1][2]
 Global $g_bTrayFlash = False ; tray icon blinks while a download runs
+Global $g_hQLoad = 0, $g_bQHold = False ; "+ LIST" button / True while many links are added (list is redrawn once at the end)
+Global $g_hLstGUI = 0, $g_hLstHint = 0, $g_hLstEdit = 0, $g_hLstFile = 0, $g_hLstAdd = 0, $g_hLstClose = 0 ; link list window
 ; ---- single instance: a second start shows the running window (also from the tray) and quits - before the copy/relaunch dance ----
 _BinGuard()
 _SingleInstance(False)
@@ -172,10 +174,15 @@ GUICtrlSetFont($g_hQAdd, 12, 700, 0, "Segoe UI")
 GUICtrlSetColor($g_hQAdd, $CLR_TEXT)
 GUICtrlSetBkColor($g_hQAdd, 0x00AA44)
 GUICtrlSetTip($g_hQAdd, _L("Add the link to the download list   (Enter)"))
-$g_hQInfo = GUICtrlCreateLabel("", 104, 60, 270, 16, $SS_NOPREFIX)
+$g_hQInfo = GUICtrlCreateLabel("", 104, 60, 210, 16, $SS_NOPREFIX)
 GUICtrlSetFont($g_hQInfo, 8, 400, 0, "Segoe UI")
 GUICtrlSetColor($g_hQInfo, $CLR_MUTED)
 GUICtrlSetBkColor($g_hQInfo, $CLR_BG)
+$g_hQLoad = GUICtrlCreateLabel(_L("+ LIST"), 320, 56, 66, 20, BitOR($SS_CENTER, $SS_CENTERIMAGE))
+GUICtrlSetFont($g_hQLoad, 8, 700, 0, "Segoe UI")
+GUICtrlSetColor($g_hQLoad, $CLR_TEXT)
+GUICtrlSetBkColor($g_hQLoad, 0x222222)
+GUICtrlSetTip($g_hQLoad, _L("Add many links at once (paste or load a TXT file)"))
 $g_hQDel = GUICtrlCreateLabel(_L("REMOVE"), 390, 56, 76, 20, BitOR($SS_CENTER, $SS_CENTERIMAGE))
 GUICtrlSetFont($g_hQDel, 8, 700, 0, "Segoe UI")
 GUICtrlSetColor($g_hQDel, $CLR_MUTED)
@@ -548,6 +555,15 @@ $g_hOptLang = GUICtrlCreateButton(_LangBtnText(), 18, 332, 244, 30)
 $g_hOptAbout = GUICtrlCreateButton(_L("About"), 18, 368, 244, 30)
 $g_hOptClose = GUICtrlCreateButton(_L("CLOSE"), 92, 416, 95, 28)
 GUICtrlSetState($g_hOptGUI, $GUI_HIDE)
+; ---- link list window ("+ LIST") ----
+$g_hLstGUI = GUICreate(_L("Load link list"), 520, 340, -1, -1, $WS_CAPTION + $WS_SYSMENU, -1, $hGUI)
+$g_hLstHint = GUICtrlCreateLabel(_L("One link per line - paste here or load a TXT file."), 12, 10, 496, 18)
+$g_hLstEdit = GUICtrlCreateEdit("", 12, 32, 496, 258, BitOR($ES_MULTILINE, $ES_WANTRETURN, $ES_AUTOVSCROLL, $ES_AUTOHSCROLL, $WS_VSCROLL, $WS_HSCROLL))
+GUICtrlSetFont($g_hLstEdit, 9, 400, 0, "Consolas")
+GUICtrlSetLimit($g_hLstEdit, 1000000)
+$g_hLstFile = GUICtrlCreateButton(_L("Load TXT file"), 12, 300, 150, 30)
+$g_hLstAdd = GUICtrlCreateButton(_L("Add to list"), 250, 300, 150, 30)
+$g_hLstClose = GUICtrlCreateButton(_L("CLOSE"), 413, 300, 95, 30)
 ; ---- About window (opened from the options menu) ----
 $g_hAbout = GUICreate(_L("About MultiDL"), 330, 236, -1, -1, $WS_CAPTION + $WS_SYSMENU, -1, $hGUI)
 Local $hAbTitle = GUICtrlCreateLabel("BrAiNee's MultiDL", 16, 14, 298, 28)
@@ -746,7 +762,15 @@ While 1
 			$g_sLastClipboard = $sClipNow
 			$g_iClipSeq = $iClipSeq
 			Local $sDetected = _DetectURL($sClipNow, $g_bDomainLinks)
-			If $sDetected <> "" Then
+			If BitAND(WinGetState($g_hLstGUI), 2) Then $sDetected = "" ; list window open: copying is meant for that window
+			If $sDetected <> "" And Not $bLiveMode And _IsLinkList($sClipNow) Then
+				Local $sWait = _DetectURL(GUICtrlRead($hInput), $g_bDomainLinks) ; a link still waiting in the input field goes first
+				If $sWait <> "" Then
+					_QAdd($sWait)
+					GUICtrlSetData($hInput, "")
+				EndIf
+				If _QAddList(_LinksFromText($sClipNow), $hStatus) > 0 And $g_bAutoStart Then $g_bQRun = True
+			ElseIf $sDetected <> "" Then
 				If $bLiveMode Then ; live is one stream at a time: the link goes into the input field as before
 					GUICtrlSetData($hInput, $sDetected)
 					_RefreshInputLink($hInput)
@@ -818,6 +842,23 @@ While 1
 			IniWrite($CFG_FILE, "features", "clipboard_watch", $g_bClipWatch ? "1" : "0")
 			IniWrite($CFG_FILE, "features", "domain_links", $g_bDomainLinks ? "1" : "0")
 			IniWrite($CFG_FILE, "features", "auto_start", $g_bAutoStart ? "1" : "0")
+		EndIf
+		ContinueLoop
+	EndIf
+	If $aMsg[1] = $g_hLstGUI Then
+		If $iMsg = $GUI_EVENT_CLOSE Or $iMsg = $g_hLstClose Then
+			GUISetState(@SW_HIDE, $g_hLstGUI)
+		ElseIf $iMsg = $g_hLstFile Then
+			_LoadLinkFile()
+		ElseIf $iMsg = $g_hLstAdd Then
+			Local $aNew = _LinksFromText(GUICtrlRead($g_hLstEdit))
+			If UBound($aNew) = 0 Then
+				GUICtrlSetData($g_hLstHint, _L("No links found."))
+			Else
+				If _QAddList($aNew, $hStatus) > 0 And $g_bAutoStart Then $g_bQRun = True
+				GUICtrlSetData($g_hLstEdit, "")
+				GUISetState(@SW_HIDE, $g_hLstGUI)
+			EndIf
 		EndIf
 		ContinueLoop
 	EndIf
@@ -1185,6 +1226,14 @@ While 1
 			If Not $BP_bPlayerMode And Not $bLiveMode Then
 				If _QAddInput($hInput, $hStatus) = 1 And $g_bAutoStart Then $g_bQRun = True
 			EndIf
+		Case $iMsg = $g_hQLoad
+			If $bLiveMode Then
+				_SetStatus($hStatus, "Switch to Video or Audio first.", 0xFFAA00)
+			Else
+				GUICtrlSetData($g_hLstHint, _L("One link per line - paste here or load a TXT file."))
+				GUISetState(@SW_SHOW, $g_hLstGUI)
+				GUICtrlSetState($g_hLstEdit, $GUI_FOCUS)
+			EndIf
 		Case $iMsg = $g_hQDel
 			Local $iQSel = GUICtrlSendMsg($g_hQList, $LB_GETCURSEL, 0, 0)
 			If $iQSel >= 0 And $iQSel < UBound($g_aQS) Then
@@ -1314,6 +1363,58 @@ Func _QAdd($sURL)
 	_QRefresh()
 	Return True
 EndFunc   ;==>_QAdd
+; every http(s) link of every line; lines without http count if the whole line is a domain link. Returns a 0-based array
+Func _LinksFromText($sText)
+	Local $aLines = StringSplit(StringStripCR($sText), @LF, 2), $aOut[0], $n = 0
+	For $sLine In $aLines
+		Local $aHit = StringRegExp($sLine, "(?i)https?://[^\s<>""]+", 3)
+		If Not IsArray($aHit) Then
+			Local $sOne = _DetectURL($sLine, $g_bDomainLinks)
+			If $sOne = "" Then ContinueLoop
+			Local $aHit2[1] = [$sOne]
+			$aHit = $aHit2
+		EndIf
+		For $sHit In $aHit
+			ReDim $aOut[$n + 1]
+			$aOut[$n] = StringRegExpReplace($sHit, "[),.;]+$", "")
+			$n += 1
+		Next
+	Next
+	Return $aOut
+EndFunc   ;==>_LinksFromText
+; clipboard content is a list: at least 2 lines and every non empty line starts with a link (normal text with links in it is not)
+Func _IsLinkList($sText)
+	Local $aLines = StringSplit(StringStripCR($sText), @LF, 2), $n = 0
+	For $sLine In $aLines
+		$sLine = StringStripWS($sLine, 3)
+		If $sLine = "" Then ContinueLoop
+		If Not StringRegExp($sLine, "(?i)^https?://") Then Return False
+		$n += 1
+	Next
+	Return $n >= 2
+EndFunc   ;==>_IsLinkList
+Func _QAddList($aLinks, $hStatus) ; all links -> list with the current settings. Returns the number added
+	Local $iAdded = 0
+	$g_bQHold = True
+	For $sLink In $aLinks
+		If _QAdd($sLink) Then $iAdded += 1
+	Next
+	$g_bQHold = False
+	_QRefresh()
+	Local $iSkip = UBound($aLinks) - $iAdded
+	_SetStatus($hStatus, $iAdded & " " & _L("link(s) added to the list") & ($iSkip ? "  (" & $iSkip & " " & _L("already there") & ")" : ""), $iAdded ? 0x4FC3F7 : 0xFFAA00)
+	Return $iAdded
+EndFunc   ;==>_QAddList
+Func _LoadLinkFile() ; TXT file -> appended to the edit field of the list window
+	Local $sFile = FileOpenDialog(_L("Load TXT file"), "", "Text (*.txt)|All (*.*)", 1, "", $g_hLstGUI)
+	If @error Then Return
+	Local $sNew = FileRead($sFile)
+	If @error Then Return
+	Local $sOld = GUICtrlRead($g_hLstEdit)
+	If $sOld <> "" And StringRight($sOld, 1) <> @LF Then $sOld &= @LF
+	GUICtrlSetData($g_hLstEdit, StringRegExpReplace($sOld & $sNew, "\r\n|\r|\n", @CRLF))
+	GUICtrlSetData($g_hLstHint, UBound(_LinksFromText($sNew)) & " " & _L("link(s) found in the file"))
+EndFunc   ;==>_LoadLinkFile
 ; input field -> list, field is emptied. Returns 1 added, 0 not added (bad link / already in the list), -1 field was empty
 Func _QAddInput($hInput, $hStatus)
 	Local $sIn = StringStripWS(GUICtrlRead($hInput), 3)
@@ -1372,6 +1473,7 @@ Func _QInfoText() ; "1 running, 2 waiting, 1 done, 1 failed"
 	Return $s
 EndFunc   ;==>_QInfoText
 Func _QRefresh() ; list control + info text (keeps scroll position and selection)
+	If $g_bQHold Then Return
 	Local $iTop = GUICtrlSendMsg($g_hQList, 0x018E, 0, 0), $iSel = GUICtrlSendMsg($g_hQList, $LB_GETCURSEL, 0, 0) ; LB_GETTOPINDEX
 	Local $aTag[4] = ["[  ] ", "[>>] ", "[OK] ", "[!!] "]
 	GUICtrlSetData($g_hQList, "")
@@ -1462,6 +1564,7 @@ Func _ShowNormalControls($iState, $hLabelURL, $hInput, $hLine2, $hLabelFormat, $
 	GUICtrlSetState($g_hQAdd, $iState)
 	GUICtrlSetState($g_hQInfo, $iState)
 	GUICtrlSetState($g_hQDel, $iState)
+	GUICtrlSetState($g_hQLoad, $iState)
 	GUICtrlSetState($g_hQClr, $iState)
 	GUICtrlSetState($g_hQList, $iState)
 EndFunc   ;==>_ShowNormalControls
@@ -1563,6 +1666,13 @@ Func _ApplyLang()
 	GUICtrlSetData($hTogglePlaylist, _L("Multi"))
 	GUICtrlSetData($hToggleLive, _L("Live"))
 	GUICtrlSetData($g_hQDel, _L("REMOVE"))
+	GUICtrlSetData($g_hQLoad, _L("+ LIST"))
+	GUICtrlSetTip($g_hQLoad, _L("Add many links at once (paste or load a TXT file)"))
+	WinSetTitle($g_hLstGUI, "", _L("Load link list"))
+	GUICtrlSetData($g_hLstHint, _L("One link per line - paste here or load a TXT file."))
+	GUICtrlSetData($g_hLstFile, _L("Load TXT file"))
+	GUICtrlSetData($g_hLstAdd, _L("Add to list"))
+	GUICtrlSetData($g_hLstClose, _L("CLOSE"))
 	GUICtrlSetData($g_hQClr, _L("CLEAR"))
 	GUICtrlSetTip($g_hQAdd, _L("Add the link to the download list   (Enter)"))
 	GUICtrlSetTip($g_hQDel, _L("Remove the selected link from the list"))
@@ -1752,6 +1862,17 @@ Func _LTable()
 	$t &= "Downloader for videos and audio (yt-dlp + ffmpeg) with the built-in player BrAiNPlay.|Downloader für Videos und Audio (yt-dlp + ffmpeg) mit dem eingebauten Player BrAiNPlay." & @LF
 	$t &= "Releases / Updates|Releases / Updates" & @LF
 	$t &= "Built with AutoIt v3 - do whatever you want with it.|Gebaut mit AutoIt v3 - mach damit, was du willst." & @LF
+	$t &= "+ LIST|+ LISTE" & @LF
+	$t &= "Add many links at once (paste or load a TXT file)|Viele Links auf einmal hinzufügen (einfügen oder TXT-Datei laden)" & @LF
+	$t &= "Load link list|Linkliste laden" & @LF
+	$t &= "One link per line - paste here or load a TXT file.|Ein Link pro Zeile - hier einfügen oder TXT-Datei laden." & @LF
+	$t &= "Load TXT file|TXT-Datei laden" & @LF
+	$t &= "Add to list|Zur Liste hinzufügen" & @LF
+	$t &= "No links found.|Keine Links gefunden." & @LF
+	$t &= "Switch to Video or Audio first.|Erst auf Video oder Audio umschalten." & @LF
+	$t &= "link(s) added to the list|Link(s) zur Liste hinzugefügt" & @LF
+	$t &= "already there|schon drin" & @LF
+	$t &= "link(s) found in the file|Link(s) in der Datei gefunden" & @LF
 	$t &= "CLOSE|SCHLIESSEN"
 	Return $t
 EndFunc   ;==>_LTable
