@@ -1,4 +1,4 @@
-# BrAiNee's [M](https://braineebug.github.io/MultiDL/MultiDL_Link_Queue.html)ultiDL v8.9 (16.12.2026)
+# BrAiNee's [M](https://braineebug.github.io/MultiDL/MultiDL_Link_Queue.html)ultiDL v9 (12.2026)
 
 A dark-themed Windows GUI for downloading videos and audio via **yt-dlp** + **ffmpeg**, featuring the built-in media player **BrAiNPlay**. Built with AutoIt, with compatibility considerations for running under Wine on Linux.
 
